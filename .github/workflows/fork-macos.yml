@@ -1,0 +1,90 @@
+name: Fork macOS
+
+# Fork-only build: macOS DMGs with the fork's frontend and upstream's Metal
+# vibe-server release (no ggml build). Ad-hoc signed, not notarized.
+
+on:
+    workflow_dispatch:
+    push:
+        tags:
+            - "fork-v*"
+
+permissions:
+    contents: write
+
+jobs:
+    build:
+        runs-on: macos-14
+        timeout-minutes: 90
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    # The target Mac is an Intel MacBook Air. For Apple Silicon add:
+                    # - target_triple: aarch64-apple-darwin
+                    #   artifact: vibe-macos-arm64-dmg
+                    - target_triple: x86_64-apple-darwin
+                      artifact: vibe-macos-x64-dmg
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: setup pnpm
+              uses: pnpm/action-setup@v4
+              with:
+                  package_json_file: desktop/package.json
+
+            - name: setup Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version: 22
+                  cache: pnpm
+                  cache-dependency-path: desktop/pnpm-lock.yaml
+
+            - name: Install Rust stable
+              uses: dtolnay/rust-toolchain@stable
+              with:
+                  targets: ${{ matrix.target_triple }}
+
+            - name: Rust cache
+              uses: swatinem/rust-cache@v2
+              with:
+                  key: ${{ matrix.target_triple }}
+
+            - name: setup chore
+              uses: getchore/setup-chore@v1
+              with:
+                  version: v1.6.0
+
+            # Upstream's vibe-server (Metal + Accelerate) and ffmpeg for this target.
+            - name: Fetch sidecars
+              run: chore setup ${{ matrix.target_triple }}
+
+            - name: Install frontend dependencies
+              working-directory: desktop
+              run: pnpm install
+
+            # No updater artifacts, so no TAURI_SIGNING_PRIVATE_KEY; ad-hoc code signing only.
+            - name: Build DMG
+              working-directory: desktop
+              run: pnpm exec tauri build --target ${{ matrix.target_triple }} --bundles dmg --config src-tauri/tauri.fork.macos.conf.json
+
+            - name: Upload DMG
+              uses: actions/upload-artifact@v4
+              with:
+                  name: ${{ matrix.artifact }}
+                  path: |
+                      target/${{ matrix.target_triple }}/release/bundle/dmg/*.dmg
+                      desktop/src-tauri/target/${{ matrix.target_triple }}/release/bundle/dmg/*.dmg
+                  if-no-files-found: error
+
+            - name: Publish release
+              if: startsWith(github.ref, 'refs/tags/fork-v')
+              uses: softprops/action-gh-release@v2
+              with:
+                  tag_name: ${{ github.ref_name }}
+                  name: ${{ github.ref_name }}
+                  prerelease: false
+                  fail_on_unmatched_files: false
+                  files: |
+                      target/${{ matrix.target_triple }}/release/bundle/dmg/*.dmg
+                      desktop/src-tauri/target/${{ matrix.target_triple }}/release/bundle/dmg/*.dmg

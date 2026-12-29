@@ -38,6 +38,8 @@ Fork-only files (upstream never touches these):
 | `desktop/src/fork/translate/` | SRT parser, batched translation, TXT translation, dialog |
 | `desktop/src/fork/ui/translate-entry.tsx` | Toolbar and menu buttons |
 | `desktop/src-tauri/tauri.fork.conf.json` | Bundles the cuBLAS DLLs, no updater artifacts |
+| `desktop/src-tauri/tauri.fork.macos.conf.json` | macOS: no updater, ad-hoc signing |
+| `.github/workflows/fork-macos.yml` | Intel macOS DMG |
 | `server/libs/cuda.chore` | `chore build-libs-cuda` |
 | `server/crates/ggml-rs-sys/build_cuda.rs` | Links `ggml-cuda` and the CUDA libs when present |
 | `.github/workflows/fork-windows.yml` | Windows installer CI |
@@ -91,6 +93,12 @@ In the GitHub repository settings, disable the upstream workflows (Actions → w
 Run «Fork Windows (CUDA)» by hand (workflow_dispatch), or push a tag `fork-v*`. The installer is uploaded as a workflow artifact; on a tag it is also attached to the release.
 
 The first run compiles ggml-cuda, which takes about 20–40 min. Later runs reuse the cached `server/libs/lib`.
+
+### macOS
+
+«Fork macOS» (`.github/workflows/fork-macos.yml`) builds a DMG for Intel Macs (`x86_64-apple-darwin`); an Apple Silicon entry is commented out in the matrix. It uses upstream's `vibe-server` release (Metal + Accelerate) via `chore setup`, so there is no ggml build, and the fork config `src-tauri/tauri.fork.macos.conf.json` (no updater, ad-hoc signing `"-"`, no notarization).
+
+The app is not notarized, so Gatekeeper blocks the first launch: right-click → Open, or `xattr -cr /Applications/vibe.app`.
 
 ### Locally on Windows
 
