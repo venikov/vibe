@@ -14,7 +14,8 @@ permissions:
 
 jobs:
     build:
-        runs-on: macos-latest
+        # Native Intel runner for the Intel target; arm64 macOS runners queue for long.
+        runs-on: macos-15-intel
         timeout-minutes: 90
         strategy:
             fail-fast: false
